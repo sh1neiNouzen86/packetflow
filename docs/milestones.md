@@ -1,7 +1,7 @@
 # Milestones and acceptance gates
 
-- M0: Public main repository and locked architecture. Source scaffold only.
-- M1: Portable capture foundation and fail-closed Apple probe scaffold; tests for packet parsing, capture format, bounded queues, storage, filtering and protocol. No full UI until M2.
+- M0 accepted: Public main repository and locked architecture, pushed as 4d57f9f. Source scaffold only.
+- M1 accepted (foundation only): portable raw-IP parsing, PCAP/PCAPNG, bounded recording admission, actual smoltcp Device adapter, C ABI inspection, SQLite migration 3, structured filters, typed protocol schemas and fail-closed Swift probe. 70 Rust tests + lint/format pass; libpcap verifies synthetic PCAPNG. See validation/foundation-results.md. Durable live recording, full forwarding and application UIs remain incomplete. No full UI until M2.
 - M2: Physical iPhone entitlement/signing and Host-absent forwarding proof: IPv4/IPv6 TCP/UDP, return path, DNS/TLS/QUIC, route-loop prevention, pause/stop, overload and connectivity. Requires Mac + Xcode + physical iPhone. Pending.
 - M3: Independent Feed and Host inspection/export, validated PCAPNG interoperability, NSH physical-device benchmark. Pending.
 - M4: TLS pairing, permissions, live stream gaps, reconnect and completed-file repair. Pending.
@@ -9,3 +9,7 @@
 - M6: TestFlight, App Store policy review, signed/notarized macOS, Linux x86_64 AppImage with license notices. Pending.
 
 Push each accepted milestone immediately to origin/main. Track evidence and limitations in this file; never mark physical-device criteria complete from a mock or unit test.
+
+## Newly verified platform gate (2026-12-04)
+
+Apple [TN3120](https://developer.apple.com/documentation/technotes/tn3120-expected-use-cases-for-network-extension-packet-tunnel-providers) lists proxying traffic claimed by a packet tunnel through another interface among unsupported uses; its expected model sends claimed packets through a tunnel to a remote network. The selected smoltcp + local Network.framework forwarding design appears to overlap that guidance (engineering inference), so Apple technical/policy clarification and physical-device validation are required before distribution claims. This is not proof of an App Store rejection and does not automatically replace the locked design. The probe must continue to fail closed.

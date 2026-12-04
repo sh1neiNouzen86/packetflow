@@ -6,3 +6,9 @@ license.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+
+[dev-dependencies]
+pcapng.workspace = true
+packet-core.workspace = true
+capture.workspace = true
+filter-engine.workspace = true

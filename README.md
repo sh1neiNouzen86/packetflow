@@ -4,7 +4,9 @@ Local-first network investigations through two independent applications: **Packe
 
 ## Status
 
-Foundation in development. No working iPhone capture, end-to-end internet forwarding, shipping desktop UI, pairing, or measured NSH benchmark is claimed. Physical-device connectivity and entitlement validation gate the full UI. See [milestones](docs/milestones.md).
+Portable foundation implemented and tested; both application UIs remain scaffolds. No working iPhone capture, end-to-end internet forwarding, shipping desktop UI, pairing, or measured NSH benchmark is claimed. Physical-device connectivity and entitlement validation gate the full UI. See [milestones](docs/milestones.md).
+
+The foundation has 70 passing Rust tests, warning-free Clippy, generated C headers, transactional SQLite migrations and independently checked PCAPNG output. [Validation evidence](docs/validation/foundation-results.md) lists the practical limits.
 
 ## Selected architecture
 

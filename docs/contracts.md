@@ -1,0 +1,12 @@
+# Foundation interfaces (M1)
+
+These contracts let independent workers integrate. Ask the principal before changing signatures. Dependencies may use serde/serde_json/thiserror workspace entries. Pin new external dependencies exactly. No worker edits root manifests, Cargo.lock or another writer's directory.
+
+## packet-core
+`parse_ip(data: &[u8]) -> Result<PacketSummary, ParseError>` handles raw IPv4/IPv6. `PacketSummary` has public fields `ip_version: u8`, `source: std::net::IpAddr`, `destination: IpAddr`, `protocol: TransportProtocol`, `source_port: Option<u16>`, `destination_port: Option<u16>`, `fragmented: bool`. `TransportProtocol` is `Tcp, Udp, Icmp, Icmpv6, Other(u8)` with serde, Copy, Debug, Eq. Summary serde + Clone/Debug/Eq. Do not guess TLS, QUIC or app identity from ports. Truncation/extension headers/fragments must never fabricate ports. Add attribution/provenance types without changing fields above.
+
+## pcapng
+Public owned types: `Capture { interfaces: Vec<Interface>, packets: Vec<Packet> }`, `Interface { link_type: u16, snap_len: u32, name: Option<String> }`, `Packet { interface_id: u32, timestamp_ns: u64, original_len: u32, data: Vec<u8> }` (Clone, Debug, PartialEq/Eq). Functions `write_capture<W: std::io::Write>(writer: &mut W, capture: &Capture) -> Result<(), Error>` and `read_capture<R: std::io::Read>(reader: &mut R) -> Result<Capture, Error>`. Reader detects PCAP/PCAPNG magic. PCAPNG exports IDB nanosecond timestamp resolution and genuine EPBs. Raw IP link type 101, Ethernet 1. Reject invalid references, overflow and malicious sizes; bound allocation. Preserve interface info and bytes. Document unsupported block/option limitations.
+
+## Other crate interfaces
+Other workers expose documented sensible public APIs; principal integrates after reported completion. capture owns bounded, nonblocking admission/counters/gaps BEFORE parsing; forwarding uses packet-core and a bounded smoltcp IP Device but must explicitly say outbound connection bridge and flow engine are not implemented. apple-bridge supplies C ABI status and validation only, no mocked successful forwarding. storage owns SQLite metadata migrations. filter-engine uses packet-core PacketSummary. protocol is serialization/framing/sequence validation, no claimed TLS network implementation. Swift probe must fail CLOSED at start until a real forwarding engine exists. No routing of all traffic into an incomplete tunnel.
