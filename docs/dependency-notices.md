@@ -4,6 +4,16 @@ Cargo.lock pins the portable foundation. License texts/notices supplied at each 
 
 NSH, GPUI, Rune, TShark/dumpcap and Apple platform integrations remain selected components. Only dependencies present in Cargo.lock are integrated. No TShark/dumpcap executable is bundled. Future managed TShark/dumpcap distribution requires GPL notices and corresponding-source obligations, version checks and platform permissions. SQLite is bundled by libsqlite3-sys. The project's MIT license does not relicense dependencies.
 
+## Android JVM test-only dependencies
+
+Not in Cargo.lock, not bundled, not shipped. Downloaded to the run dir vpn-tools/downloads for JVM unit-test verification only, 2026-12-05. Kotlin stdlib comes from kotlinc 2.3.21 lib.
+
+| Package | Pinned version | Declared license | SHA-256 |
+| --- | --- | --- | --- |
+| junit | 4.13.2 | Eclipse Public License 1.0 | 8e495b634469d64fb8acfa3495a065cbacc8a0fff55ce1e31007be4c16dc57d3 |
+| hamcrest-core | 1.3 | BSD 3-Clause | 66fdef91e9739348df7a096aa384a5685f4e875584cce89386a7a47251c4d8e9 |
+| kotlin-stdlib | 2.3.21 | Apache-2.0 | from kotlinc lib, no separate download |
+
 | Package | Pinned version | Declared license |
 | --- | --- | --- |
 | anstream | 1.0.1 | MIT OR Apache-2.0 |
