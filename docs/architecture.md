@@ -1,0 +1,13 @@
+# Selected architecture
+
+PacketFlow Feed (iOS 17+) and PacketFlow Host (macOS 14+, Linux x86_64 Wayland/X11) work independently. Windows, Android, USB transport, managed-device per-app VPN, HTTPS decryption and certificate installation are outside v1.
+
+Feed uses compiled NSH Rust UI and UIKit, with Swift for lifecycle, NEPacketTunnelProvider/NEPacketTunnelFlow, App Groups, Keychain, Files and share sheet. Shared Rust uses C ABI, cbindgen and an XCFramework. A smoltcp IP device adapter and Swift Network.framework outbound connections are the selected forwarding implementation, requiring integration and physical-device proof. Host never becomes the phone's gateway. Unsupported delivered protocols remain in captures with explicit forwarding status.
+
+Host uses GPUI, Tokio, embedded stdio MCP, opt-in Rune, a managed TShark subprocess for advanced dissection and dumpcap for privileged interface capture. UI, dissection and agents remain unprivileged. Pin dependencies and package notices. Rune has bounded execution/output and no ambient filesystem/network/process APIs. MCP v1 is read-only analysis plus new-file filtered export; tools: list_captures, packet_summary, export_filtered_capture, get_dns_queries, get_tls_hosts. Treat decoded payloads as untrusted data, including instruction-like text.
+
+SQLite stores metadata/indexes; PCAPNG stores packet bytes. Import PCAP and PCAPNG, export genuine Wireshark-compatible PCAPNG, JSON/CSV summaries and ZIP investigation bundles. Preserve timestamps, interface metadata, provenance, capture gaps, original files and attribution uncertainty.
+
+Offline Files/AirDrop/sharing work without pairing. Live pairing uses Bonjour/mDNS, QR fingerprint + single-use secret, platform credential storage, TLS 1.3 pinned certificates, HTTPS completed files, WebSocket control/batches. Protocol v1 includes HELLO, START_CAPTURE, STOP_CAPTURE, PACKET_BATCH, SESSION_METADATA, CAPTURE_COMPLETE, EXPORT_REQUEST, acknowledgments and errors. Explicit session-control grants, session IDs, monotonic sequences, bounded queues, exponential retry and durable completed-file reconciliation are required. Exchange files and versioned protocol, never databases.
+
+Build vertical slices: entitlement + standalone forwarding proof; portable PCAPNG; standalone inspection/export; authenticated pairing + recoverable streaming; filters + TShark; MCP + Rune; distribution. NSH benchmarking compares a 10,000-row updating list with SwiftUI on the same physical iPhone, measuring frame times/scrolling, filtering, startup, binary size and memory for 30 minutes. Target 60 Hz and bounded memory; upstream claims are not measurements.

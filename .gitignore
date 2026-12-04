@@ -1,0 +1,10 @@
+/target/
+.h1/
+.DS_Store
+.env
+*.pcap
+*.pcapng
+*.mobileprovision
+*.p12
+*.xcuserstate
+xcuserdata/
