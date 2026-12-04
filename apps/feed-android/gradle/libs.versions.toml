@@ -1,0 +1,12 @@
+# Pinned build versions. Compatibility source: AGP 9.5 release notes
+# (https://developer.android.com/build/releases/agp-9-5-0-release-notes):
+# Gradle >= 9.6.0, SDK Build Tools 36.0.0, JDK 17+, max API 37 (compile/target 37 = platforms;android-37.0).
+[versions]
+agp = "9.5.3"
+junit = "4.13.2"
+
+[libraries]
+junit = { module = "junit:junit", version.ref = "junit" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }

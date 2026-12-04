@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PacketFlow Feed</string>
+    <string name="subtitle">Local-first packet capture · Android Feed</string>
+    <string name="section_build">This build</string>
+    <string name="section_device">Device</string>
+    <string name="section_capture">Capture</string>
+    <string name="capture_gated">VPN capture is not available in this build. The VPN service is not declared, so nothing is captured or forwarded and device connectivity is untouched.</string>
+    <string name="refresh">Refresh state</string>
+    <!-- Overridden only in the debug source set; empty in release builds. -->
+    <string name="dev_marker" translatable="false" />
+</resources>

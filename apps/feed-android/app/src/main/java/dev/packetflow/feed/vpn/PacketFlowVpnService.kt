@@ -123,7 +123,7 @@ class PacketFlowVpnService : VpnService() {
                 stopSelf()
                 return
             }
-            val builder = VpnService.Builder()
+            val builder = Builder()
             builder.setSession(cfg.sessionName)
             builder.setMtu(cfg.mtu)
             builder.setBlocking(true)

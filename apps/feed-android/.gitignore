@@ -1,0 +1,11 @@
+# Gradle / Kotlin / Android build state. Toolchains, SDK, VM disks and evidence live in
+# $PF_MOBILE_DEV (default ~/Projects/packetflow-mobile-dev), never in this repository.
+.gradle/
+.kotlin/
+build/
+app/build/
+local.properties
+*.apk
+*.aab
+*.idsig
+captures/

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="pf_accent">#FF1F6FEB</color>
+    <color name="pf_dev_banner">#FFB45309</color>
+    <color name="pf_on_dev_banner">#FFFFFFFF</color>
+    <color name="pf_icon_background">#FF0B1F3A</color>
+</resources>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Simple flow mark: two offset arrows. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M34,42h30v-8l14,12l-14,12v-8h-30z" />
+    <path
+        android:fillColor="#FF5FA8FF"
+        android:pathData="M74,66h-30v8l-14,-12l14,-12v8h30z" />
+</vector>

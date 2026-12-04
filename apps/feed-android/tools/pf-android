@@ -1,0 +1,323 @@
+#!/usr/bin/env bash
+# PacketFlow Android development entry point for an aarch64 Linux host (Omarchy on Apple Silicon).
+#
+# One command starts or reconnects the Android VM and resumes the edit/build/install loop.
+# The VM is Google's Cuttlefish (aosp_cf_arm64_only_phone) running under KVM inside Google's
+# official cuttlefish-orchestration container image with rootless Podman. All tools, caches, the
+# container store and VM disks live under $PF_MOBILE_DEV, never in the repository.
+#
+# Usage: tools/pf-android <command> [args]
+#   setup     download and verify the pinned toolchain, SDK packages, container image and guest build
+#   up        start (or reconnect) the VM, wait for boot, connect adb, apply dev-only device settings
+#   status    container, VM, adb, boot and installed-package state
+#   down      stop the VM (disks kept) and the container
+#   build     ./gradlew assembleDebug
+#   check     ./gradlew assembleDebug testDebugUnitTest lintDebug
+#   install   install the debug APK on the VM
+#   launch    force-stop and start the app, wait for its first frame
+#   run       build + install + launch
+#   reload    timed incremental rebuild + reinstall + relaunch (prints per-phase milliseconds)
+#   watch     poll app sources once a second; on a change run reload and report save-to-visible time
+#   shot NAME save a guest screenshot to $PF_MOBILE_DEV/evidence/NAME.png
+#   logs      bounded logcat for the app (last 200 lines of its tag and crashes)
+#   display   print the browser (WebRTC) URL for the VM's screen
+#   env       print shell exports for manual adb/gradle use
+#   adb ...   run the pinned adb against the VM
+#   gradle .. run ./gradlew with the pinned environment
+set -euo pipefail
+
+PF_MOBILE_DEV=${PF_MOBILE_DEV:-$HOME/Projects/packetflow-mobile-dev}
+APP_DIR=$(cd "$(dirname "$0")/.." && pwd)
+
+JDK_NAME=jdk-21.0.13.1+2
+GRADLE_VERSION=9.6.1
+AAPT2_VERSION=9.5.3-16666295
+CMDLINE_TOOLS=20.0
+IMAGE=us-docker.pkg.dev/android-cuttlefish-artifacts/cuttlefish-orchestration/cuttlefish-orchestration@sha256:7d3aba4d34acd9a518558f143daced0283a837b99f2f7f63641226b4df47c351
+GUEST_BUILD=aosp-android-latest-release/aosp_cf_arm64_only_phone-userdebug
+GUEST_BUILD_ID=17087704
+CONTAINER=packetflow-cvd
+SERIAL=127.0.0.1:6520
+APP_ID=dev.packetflow.feed
+ACTIVITY=dev.packetflow.feed/.MainActivity
+LOG_TAG=PacketFlowFeed
+VM_CPUS=${PF_VM_CPUS:-4}
+VM_MEMORY_MB=${PF_VM_MEMORY_MB:-4096}
+
+export JAVA_HOME=$PF_MOBILE_DEV/toolchain/$JDK_NAME
+export GRADLE_USER_HOME=$PF_MOBILE_DEV/gradle-home
+export ANDROID_HOME=$PF_MOBILE_DEV/sdk
+export ANDROID_USER_HOME=$PF_MOBILE_DEV/android-user-home
+export CONTAINERS_STORAGE_CONF=$PF_MOBILE_DEV/containers/storage.conf
+ADB=$PF_MOBILE_DEV/toolchain/bin/adb
+APK=$APP_DIR/app/build/outputs/apk/debug/app-debug.apk
+EVIDENCE=$PF_MOBILE_DEV/evidence
+
+log() { printf '[pf-android] %s\n' "$*" >&2; }
+die() { log "error: $*"; exit 1; }
+now_ms() { date +%s%3N; }
+adbv() { "$ADB" -s "$SERIAL" "$@"; }
+cvd() { podman exec "$CONTAINER" cvd "$@"; }
+
+fetch() { # url sha-type expected-sum destination
+    local url=$1 kind=$2 sum=$3 dest=$4
+    mkdir -p "$(dirname "$dest")"
+    if [ ! -f "$dest" ]; then
+        log "download $url"
+        curl -fsSL -o "$dest.part" "$url"
+        mv "$dest.part" "$dest"
+    fi
+    echo "$sum  $dest" | "${kind}sum" -c --quiet - || die "checksum mismatch for $dest"
+}
+
+cmd_setup() {
+    local dl=$PF_MOBILE_DEV/downloads tc=$PF_MOBILE_DEV/toolchain
+    mkdir -p "$tc/bin" "$GRADLE_USER_HOME" "$ANDROID_USER_HOME" "$EVIDENCE" "$PF_MOBILE_DEV/logs" \
+        "$PF_MOBILE_DEV/containers/storage" "$PF_MOBILE_DEV/cf/images" "$PF_MOBILE_DEV/cf/home" \
+        "$PF_MOBILE_DEV/cf/cache" "$PF_MOBILE_DEV/cf/var-tmp-cvd" "$PF_MOBILE_DEV/cf/cvd-data"
+
+    fetch "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jdk_aarch64_linux_hotspot_21.0.13.1_2.tar.gz" \
+        sha256 8c72816a6b308842d5ed1f13e5826b69c567da4784f7238d7e800efa71fe54b1 "$dl/jdk/OpenJDK21U-jdk_aarch64_linux_hotspot_21.0.13.1_2.tar.gz"
+    [ -d "$JAVA_HOME" ] || tar -xzf "$dl/jdk/OpenJDK21U-jdk_aarch64_linux_hotspot_21.0.13.1_2.tar.gz" -C "$tc"
+
+    fetch "https://dl.google.com/android/repository/commandlinetools-linux-14742923_latest.zip" \
+        sha1 48833c34b761c10cb20bcd16582129395d121b27 "$dl/cmdline-tools/commandlinetools-linux-14742923_latest.zip"
+    if [ ! -d "$ANDROID_HOME/cmdline-tools/$CMDLINE_TOOLS" ]; then
+        local tmp; tmp=$(mktemp -d "$dl/cmdline-tools/x.XXXX")
+        (cd "$tmp" && unzip -q "$dl/cmdline-tools/commandlinetools-linux-14742923_latest.zip")
+        mkdir -p "$ANDROID_HOME/cmdline-tools" && mv "$tmp/cmdline-tools" "$ANDROID_HOME/cmdline-tools/$CMDLINE_TOOLS" && rmdir "$tmp"
+    fi
+    # sdkmanager verifies each archive's SHA-1 from Google's repository manifest.
+    # Running it accepts the Android SDK License (android-sdk-license); read it in the log.
+    { yes || true; } | "$ANDROID_HOME/cmdline-tools/$CMDLINE_TOOLS/bin/sdkmanager" --sdk_root="$ANDROID_HOME" \
+        "platforms;android-37.0" "build-tools;36.0.0" > "$PF_MOBILE_DEV/logs/sdkmanager-setup.log" 2>&1 \
+        || die "sdkmanager failed; see $PF_MOBILE_DEV/logs/sdkmanager-setup.log"
+
+    # AGP's aapt2 is published for x86_64 Linux only: run the official binary with qemu-user and
+    # a minimal Debian trixie amd64 glibc (checksums from the Debian trixie Packages index).
+    local deb=https://deb.debian.org/debian/pool/main
+    fetch "$deb/g/glibc/libc6_2.41-12+deb13u5_amd64.deb" sha256 \
+        b59b0625cd1a791375d40dab23a4d5d3d0641e3d0a773501becdc3725b7f99cf "$dl/debian-amd64/libc6_2.41-12+deb13u5_amd64.deb"
+    fetch "$deb/g/gcc-14/libgcc-s1_14.2.0-19_amd64.deb" sha256 \
+        3c71917b490d1a17aed43196a2787a256ecf060526cdb20216a74bedc061b150 "$dl/debian-amd64/libgcc-s1_14.2.0-19_amd64.deb"
+    local sysroot=$PF_MOBILE_DEV/x86_64-sysroot
+    if [ ! -e "$sysroot/lib64/ld-linux-x86-64.so.2" ]; then
+        mkdir -p "$sysroot"
+        for f in "$dl"/debian-amd64/*.deb; do
+            local x; x=$(mktemp -d "$dl/debian-amd64/x.XXXX")
+            (cd "$x" && bsdtar -xf "$f" && tar -xf data.tar.* -C "$sysroot")
+            rm -rf "$x"
+        done
+        ln -sfn usr/lib64 "$sysroot/lib64"; ln -sfn usr/lib "$sysroot/lib"
+    fi
+    fetch "https://dl.google.com/dl/android/maven2/com/android/tools/build/aapt2/$AAPT2_VERSION/aapt2-$AAPT2_VERSION-linux.jar" \
+        sha256 fa1014cb1431622d292ef55ba870e75882ea19987bec541698b912f446a2d08f "$dl/aapt2/aapt2-$AAPT2_VERSION-linux.jar"
+    if [ ! -x "$tc/aapt2-$AAPT2_VERSION/aapt2" ]; then
+        mkdir -p "$tc/aapt2-$AAPT2_VERSION" && (cd "$tc/aapt2-$AAPT2_VERSION" && bsdtar -xf "$dl/aapt2/aapt2-$AAPT2_VERSION-linux.jar" && chmod +x aapt2)
+    fi
+    command -v qemu-x86_64-static >/dev/null || die "qemu-x86_64-static not found (package qemu-user-static)"
+    cat > "$tc/bin/aapt2" <<EOF
+#!/bin/sh
+# Official x86_64 aapt2 $AAPT2_VERSION via qemu-user; no aarch64 Linux aapt2 is published.
+exec env QEMU_LD_PREFIX=$sysroot $(command -v qemu-x86_64-static) $tc/aapt2-$AAPT2_VERSION/aapt2 "\$@"
+EOF
+    chmod +x "$tc/bin/aapt2"
+    printf '# Host-specific (aarch64 Linux): AGP Maven aapt2 is x86_64-only.\nandroid.aapt2FromMavenOverride=%s\n' \
+        "$tc/bin/aapt2" > "$GRADLE_USER_HOME/gradle.properties"
+    "$tc/bin/aapt2" version >/dev/null || die "aapt2 under qemu-user does not run"
+
+    [ -f "$CONTAINERS_STORAGE_CONF" ] || cat > "$CONTAINERS_STORAGE_CONF" <<EOF
+[storage]
+driver = "overlay"
+graphroot = "$PF_MOBILE_DEV/containers/storage"
+runroot = "/run/user/$(id -u)/packetflow-containers"
+EOF
+    podman image exists "$IMAGE" || podman pull "$IMAGE"
+    container_start
+    if [ ! -f "$PF_MOBILE_DEV/cf/images/aosp_cf_arm64_only_phone/fetcher_config.json" ]; then
+        cvd fetch --default_build="$GUEST_BUILD_ID/${GUEST_BUILD#*/}" \
+            --target_directory=/cf/aosp_cf_arm64_only_phone 2>&1 | tail -3
+    fi
+    # Google's arm64 adb from the image's cuttlefish-base package; needs only libc, libm, liblzma.
+    [ -x "$ADB" ] || { podman cp "$CONTAINER:/usr/lib/cuttlefish-common/bin/adb" "$ADB" && chmod +x "$ADB"; }
+    log "setup complete"
+}
+
+container_start() {
+    [ -e /dev/kvm ] || die "/dev/kvm missing"
+    if podman container exists "$CONTAINER"; then
+        [ "$(podman inspect -f '{{.State.Running}}' "$CONTAINER")" = true ] || podman start "$CONTAINER" >/dev/null
+    else
+        log "create container $CONTAINER"
+        # Same devices, capabilities and ports as Google's podcvd, bound to loopback only.
+        podman run -d -t --name "$CONTAINER" \
+            --cap-add NET_ADMIN --cap-add NET_RAW --pids-limit 8192 \
+            --annotation run.oci.keep_original_groups=1 \
+            --device /dev/kvm:/dev/kvm:rwm --device /dev/net/tun:/dev/net/tun:rwm \
+            --device /dev/vhost-net:/dev/vhost-net:rwm --device /dev/vhost-vsock:/dev/vhost-vsock:rwm \
+            -e CVD_INVOKER=podcvd -e HOME=/podcvd_base/home \
+            -v "$PF_MOBILE_DEV/cf/home:/podcvd_base/home:rw" \
+            -v "$PF_MOBILE_DEV/cf/images:/cf:rw" \
+            -v "$PF_MOBILE_DEV/cf/var-tmp-cvd:/var/tmp/cvd:rw" \
+            -v "$PF_MOBILE_DEV/cf/cvd-data:/root/.local/share/cvd:rw" \
+            -p 127.0.0.1:11443:1443/tcp \
+            -p 127.0.0.1:6520-6529:6520-6529/tcp \
+            -p 127.0.0.1:15550-15599:15550-15599/tcp \
+            -p 127.0.0.1:15550-15599:15550-15599/udp \
+            "$IMAGE" >/dev/null
+    fi
+    local i
+    for i in $(seq 1 30); do podman exec "$CONTAINER" true 2>/dev/null && return 0; sleep 1; done
+    die "container $CONTAINER did not become ready"
+}
+
+vm_running() { cvd fleet 2>/dev/null | grep -q '"status" : "Running"'; }
+vm_exists() { cvd fleet 2>/dev/null | grep -q '"group_name"'; }
+
+cmd_up() {
+    container_start
+    if vm_running; then
+        log "VM already running"
+    elif vm_exists; then
+        log "start existing VM (disks kept)"
+        cvd start --report_anonymous_usage_stats=n > "$PF_MOBILE_DEV/logs/cvd-start.log" 2>&1 \
+            || die "cvd start failed; see $PF_MOBILE_DEV/logs/cvd-start.log"
+    else
+        log "create VM ($VM_CPUS vCPU, $VM_MEMORY_MB MB)"
+        cvd create --host_path=/cf/aosp_cf_arm64_only_phone --product_path=/cf/aosp_cf_arm64_only_phone \
+            --cpus="$VM_CPUS" --memory_mb="$VM_MEMORY_MB" --gpu_mode=guest_swiftshader \
+            --report_anonymous_usage_stats=n > "$PF_MOBILE_DEV/logs/cvd-create.log" 2>&1 \
+            || die "cvd create failed; see $PF_MOBILE_DEV/logs/cvd-create.log"
+    fi
+    cmd_connect
+    # Development-only device settings: no lock screen, screen stays on.
+    adbv shell 'input keyevent KEYCODE_WAKEUP; locksettings set-disabled true >/dev/null; settings put global stay_on_while_plugged_in 7; svc power stayon true; wm dismiss-keyguard' || true
+    cmd_status
+}
+
+cmd_connect() {
+    "$ADB" start-server >/dev/null 2>&1
+    local i
+    for i in $(seq 1 120); do
+        "$ADB" connect "$SERIAL" >/dev/null 2>&1 || true
+        if [ "$(adbv shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; then return 0; fi
+        sleep 2
+    done
+    die "VM did not report sys.boot_completed=1 on $SERIAL"
+}
+
+cmd_status() {
+    printf 'container  %s\n' "$(podman inspect -f '{{.State.Status}}' "$CONTAINER" 2>/dev/null || echo missing)"
+    printf 'vm         %s\n' "$(vm_running && echo running || echo stopped)"
+    printf 'adb        %s\n' "$("$ADB" devices | awk -v s="$SERIAL" '$1==s {print $2}' | grep . || echo disconnected)"
+    if adbv get-state >/dev/null 2>&1; then
+        printf 'boot       %s\n' "$(adbv shell getprop sys.boot_completed | tr -d '\r')"
+        printf 'guest      Android %s (API %s) %s %s\n' "$(adbv shell getprop ro.build.version.release | tr -d '\r')" \
+            "$(adbv shell getprop ro.build.version.sdk | tr -d '\r')" "$(adbv shell getprop ro.product.cpu.abi | tr -d '\r')" \
+            "$(adbv shell getprop ro.build.fingerprint | tr -d '\r')"
+        printf 'package    %s\n' "$(adbv shell pm path "$APP_ID" 2>/dev/null | tr -d '\r' | grep . || echo not-installed)"
+        printf 'focus      %s\n' "$(adbv shell dumpsys window | grep -m1 mCurrentFocus | sed 's/^ *//' | tr -d '\r')"
+    fi
+    printf 'display    https://127.0.0.1:11443/  (WebRTC, self-signed certificate)\n'
+}
+
+cmd_down() {
+    if podman container exists "$CONTAINER" && [ "$(podman inspect -f '{{.State.Running}}' "$CONTAINER")" = true ]; then
+        "$ADB" disconnect "$SERIAL" >/dev/null 2>&1 || true
+        vm_running && cvd stop > "$PF_MOBILE_DEV/logs/cvd-stop.log" 2>&1 || true
+        podman stop -t 3 "$CONTAINER" >/dev/null 2>&1  # VM already stopped; only the idle keeper remains
+    fi
+    log "VM and container stopped; disks kept under $PF_MOBILE_DEV/cf"
+}
+
+gradlew() { (cd "$APP_DIR" && ./gradlew --console=plain "$@"); }
+cmd_build() { gradlew assembleDebug -q; }
+cmd_check() { gradlew assembleDebug testDebugUnitTest lintDebug; }
+cmd_install() { [ -f "$APK" ] || die "no APK at $APK; run build"; adbv install -r -t "$APK"; }
+cmd_launch() { adbv shell am start -S -W -n "$ACTIVITY" | tr -d '\r' | grep -E 'Status|TotalTime|WaitTime'; }
+cmd_run() { cmd_build; cmd_install; cmd_launch; }
+
+# Incremental rebuild + reinstall + relaunch. This is NOT hot reload: the process restarts and
+# Activity state is lost. Prints wall time for each phase and the total.
+cmd_reload() {
+    local t0 t1 t2 t3 before after
+    t0=$(now_ms)
+    before=$(sha256sum "$APK" 2>/dev/null | cut -c1-64 || true)
+    gradlew assembleDebug -q
+    t1=$(now_ms)
+    after=$(sha256sum "$APK" | cut -c1-64)
+    if [ "$before" = "$after" ]; then
+        log "APK unchanged; relaunch only"
+    else
+        adbv install -r -t "$APK" >/dev/null
+    fi
+    t2=$(now_ms)
+    adbv shell am start -S -W -n "$ACTIVITY" >/dev/null
+    t3=$(now_ms)
+    printf 'reload build=%sms install=%sms launch=%sms total=%sms apk=%s\n' \
+        $((t1 - t0)) $((t2 - t1)) $((t3 - t2)) $((t3 - t0)) "${after:0:12}"
+}
+
+newest_source() {
+    find "$APP_DIR/app/src" -type f -printf '%T@ %p\n' | sort -n | tail -1
+}
+
+cmd_watch() {
+    log "watching $APP_DIR/app/src (Ctrl-C to stop)"
+    local last cur saved_ms done_ms
+    last=$(newest_source)
+    while true; do
+        sleep 1
+        cur=$(newest_source)
+        [ "$cur" = "$last" ] && continue
+        last=$cur
+        saved_ms=$(awk '{printf "%d", $1 * 1000}' <<<"$cur")
+        log "change: ${cur#* }"
+        if cmd_reload; then
+            done_ms=$(now_ms)
+            printf 'save-to-visible=%sms (file mtime to first frame of relaunched activity)\n' $((done_ms - saved_ms))
+        else
+            log "reload failed; fix the error and save again"
+        fi
+        last=$(newest_source)
+    done
+}
+
+cmd_shot() {
+    local name=${1:?usage: shot NAME}
+    mkdir -p "$EVIDENCE"
+    adbv exec-out screencap -p > "$EVIDENCE/$name.png"
+    log "saved $EVIDENCE/$name.png"
+}
+
+cmd_logs() {
+    local pid; pid=$(adbv shell pidof "$APP_ID" | tr -d '\r' || true)
+    adbv logcat -d -v time -t 2000 | grep -E "$LOG_TAG|AndroidRuntime|FATAL|${pid:-__none__}" | tail -200 || true
+}
+
+cmd_env() {
+    cat <<EOF
+export JAVA_HOME=$JAVA_HOME
+export GRADLE_USER_HOME=$GRADLE_USER_HOME
+export ANDROID_HOME=$ANDROID_HOME
+export ANDROID_USER_HOME=$ANDROID_USER_HOME
+export CONTAINERS_STORAGE_CONF=$CONTAINERS_STORAGE_CONF
+export ANDROID_SERIAL=$SERIAL
+export PATH=$PF_MOBILE_DEV/toolchain/bin:\$PATH
+EOF
+}
+
+main() {
+    local cmd=${1:-status}; shift || true
+    case $cmd in
+        setup|up|status|down|build|check|install|launch|run|reload|watch|logs|env|connect) "cmd_$cmd" "$@" ;;
+        shot) cmd_shot "$@" ;;
+        display) echo "https://127.0.0.1:11443/" ;;
+        adb) adbv "$@" ;;
+        gradle) gradlew "$@" ;;
+        -h|--help|help) sed -n '2,32p' "$0" | sed 's/^# \{0,1\}//' ;;
+        *) die "unknown command: $cmd (see --help)" ;;
+    esac
+}
+
+main "$@"
