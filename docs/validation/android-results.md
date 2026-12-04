@@ -4,11 +4,13 @@ Scope: accepted Kotlin core under apps/feed-android, HEAD 7db80ac, branch main. 
 
 ## Accepted JVM unit tests — 48 passed, 0 failed
 
-Tooling: Temurin JDK 21.0.13.1+2, kotlinc 2.3.21, JUnit 4.13.2, hamcrest-core 1.3, kotlin-stdlib from kotlinc lib. Tooling lives under the run dir vpn-tools, not staged in the repo.
+Tooling: Temurin JDK 21.0.13.1+2, kotlinc 2.3.21, JUnit 4.13.2, hamcrest-core 1.3, kotlin-stdlib from kotlinc lib. Reproducible harness: apps/feed-android/run-jvm-tests.sh, downloads pinned tooling once into apps/feed-android/.jvm-tools (untracked).
 
 Method: compile pure net and vpn sources with kotlinc, compile tests with junit and hamcrest on classpath, run org.junit.runner.JUnitCore with kotlin-stdlib.jar on the runtime classpath.
 
 Accepted run: JUnit version 4.13.2, 48 dots, Time 2.148, OK (48 tests). JUNIT48_EXIT 0.
+
+Harness re-run 2026-12-05: ./run-jvm-tests.sh, JUnit version 4.13.2, 48 dots, Time 2.182, OK (48 tests).
 
 Counts:
 
@@ -33,6 +35,7 @@ Excluded from acceptance: TcpForwarder.kt 306 lines and TcpForwarderTest.kt 195 
 - cargo clippy --workspace --locked --all-targets -- -D warnings: exit 0
 - cargo test --workspace --locked: 70 passed, 0 failed, 24 test-result lines, no FAILED lines
 - git diff --check: exit 0
+- Re-verified 2026-12-05 with the same commands: fmt exit 0, clippy exit 0, cargo test 70 passed, 0 failed, 24 test-result lines.
 
 ## Limits and pending gates
 

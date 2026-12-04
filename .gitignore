@@ -8,3 +8,4 @@
 *.p12
 *.xcuserstate
 xcuserdata/
+apps/feed-android/.jvm-tools/

@@ -26,6 +26,6 @@ Packet flow: raw packets go through bounded capture admission before parsing, pe
 
 ## Verification
 
-- JVM: Temurin JDK 21.0.13.1+2, kotlinc 2.3.21, JUnit 4.13.2, hamcrest-core 1.3. Tooling under the run dir vpn-tools, not staged.
+- JVM harness: ./run-jvm-tests.sh downloads pinned Temurin JDK 21.0.13.1+2, kotlinc 2.3.21, JUnit 4.13.2 and hamcrest-core 1.3 once into .jvm-tools (untracked, jars sha256-checked), compiles the pure net/vpn sources, and runs the accepted 48 JVM tests. ./run-jvm-tests.sh --with-tcp also compiles TcpForwarder and runs its 5 prototype tests (53 total, not acceptance). Requires curl, tar, unzip, sha256sum, internet, Linux aarch64. No Android SDK, Gradle, device, or emulator.
 - Rust workspace: cargo fmt check exit 0, cargo clippy with -D warnings exit 0, cargo test 70 passed, 0 failed.
 - Full evidence: docs/validation/android-results.md
