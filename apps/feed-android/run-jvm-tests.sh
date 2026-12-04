@@ -2,8 +2,8 @@
 # Reproducible JVM unit-test harness for the Android Feed core.
 # Downloads pinned tooling once into apps/feed-android/.jvm-tools (untracked),
 # compiles the pure-Kotlin net/vpn sources (no Android imports), then runs
-# the accepted 48 JVM tests with JUnitCore. TCP is prototype: add --with-tcp
-# to also compile TcpForwarder and run its 5 tests (53 total, not acceptance).
+# the accepted 55 JVM tests with JUnitCore, including TcpForwarder and its
+# 7 tests. --with-tcp remains accepted for compatibility but is no longer needed.
 # Requires: curl, tar, unzip, sha256sum, internet. Linux aarch64.
 set -euo pipefail
 SCRIPT_DIR=$(cd $(dirname $0) && pwd)
@@ -17,7 +17,7 @@ JUNIT_URL='https://repo.maven.apache.org/maven2/junit/junit/4.13.2/junit-4.13.2.
 HAMCREST_URL='https://repo.maven.apache.org/maven2/org/hamcrest/hamcrest-core/1.3/hamcrest-core-1.3.jar'
 JUNIT_SHA='8e495b634469d64fb8acfa3495a065cbacc8a0fff55ce1e31007be4c16dc57d3'
 HAMCREST_SHA='66fdef91e9739348df7a096aa384a5685f4e875584cce89386a7a47251c4d8e9'
-WITH_TCP=0
+WITH_TCP=1
 if [ $# -eq 1 ] && [ $1 = '--with-tcp' ]; then WITH_TCP=1; fi
 if [ $# -gt 1 ]; then echo 'usage: run-jvm-tests.sh [--with-tcp]'; exit 2; fi
 mkdir -p $DL $OUT_MAIN $OUT_TEST
