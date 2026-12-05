@@ -74,4 +74,4 @@ A08-Android-Light.svg
 
 ## Penpot import
 
-Import into a new PacketFlow Android mockups file linked to the PacketFlow Design System library, without modifying other Penpot projects.
+Imported 2026-12-05 into a new PacketFlow Android mockups file in the PacketFlow project: nine pages (A00 Components, A01 Capture, A02 Permissions, A03 Inspect, A04 Export, A05 States, A06 Settings, A07 Large screen, A08 Light), each holding one imported SVG group named after its sheet. The PacketFlow Design System library is connected; the file itself is not published as a library. Checked after a browser reload. Other Penpot files were not modified.
