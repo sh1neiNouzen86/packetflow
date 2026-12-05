@@ -134,7 +134,7 @@ class TcpForwarder(
         reaper = Thread({
             while (!closed.get()) {
                 try { Thread.sleep(interval) } catch (e: InterruptedException) { break }
-                expireIdleFlows()
+                try { expireIdleFlows() } catch (e: Exception) { }
             }
         }, "packetflow-tcp-reaper").apply { isDaemon = true; start() }
     }
@@ -358,14 +358,13 @@ class TcpForwarder(
 
     private fun expireIdleFlows() {
         val now = clock()
-        val iterator = flows.entries.iterator()
-        while (iterator.hasNext()) {
-            val entry = iterator.next()
+        for (entry in flows.entries) {
             if (now - entry.value.lastUsedMillis > flowTimeoutMillis) {
-                iterator.remove()
-                synchronized(entry.value) { if (entry.value.state == State.CONNECTING) connectPending.decrementAndGet(); entry.value.state = State.CLOSED; entry.value.writerThread?.interrupt() }
-                closeQuietly(entry.value.socket)
-                expired.incrementAndGet()
+                if (flows.remove(entry.key, entry.value)) {
+                    synchronized(entry.value) { if (entry.value.state == State.CONNECTING) connectPending.decrementAndGet(); entry.value.state = State.CLOSED; entry.value.writerThread?.interrupt() }
+                    closeQuietly(entry.value.socket)
+                    expired.incrementAndGet()
+                }
             }
         }
     }

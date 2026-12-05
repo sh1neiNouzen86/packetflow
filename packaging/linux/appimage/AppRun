@@ -1,0 +1,6 @@
+#!/bin/sh
+# AppImage entry point: run the bundled Host binary.
+set -eu
+SELF_DIR=$(CDPATH= cd -- $(dirname -- $0) && pwd)
+APPDIR=${APPDIR:-$SELF_DIR}
+exec ${APPDIR}/usr/bin/packetflow-host ${@}

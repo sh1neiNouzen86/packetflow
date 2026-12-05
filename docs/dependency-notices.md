@@ -94,5 +94,48 @@ Not in Cargo.lock, not bundled, not shipped. Downloaded to the run dir vpn-tools
 | windows-sys | 0.61.2 | MIT OR Apache-2.0 |
 | winnow | 0.7.15 | MIT |
 | zmij | 1.0.23 | MIT |
+| aws-lc-rs | 1.19.0 | ISC AND (Apache-2.0 OR ISC) |
+| aws-lc-sys | 0.47.0 | ISC AND (Apache-2.0 OR ISC) AND Apache-2.0 AND MIT AND BSD-3-Clause AND (Apache-2.0 OR ISC OR MIT) AND (Apache-2.0 OR ISC OR MIT-0) |
+| block-buffer | 0.10.4 | MIT OR Apache-2.0 |
+| cmake | 0.1.58 | MIT OR Apache-2.0 |
+| cpufeatures | 0.2.17 | MIT OR Apache-2.0 |
+| crypto-common | 0.1.7 | MIT OR Apache-2.0 |
+| digest | 0.10.7 | MIT OR Apache-2.0 |
+| dunce | 1.0.5 | CC0-1.0 OR MIT-0 OR Apache-2.0 |
+| fs_extra | 1.3.0 | MIT |
+| generic-array | 0.14.7 | MIT |
+| jobserver | 0.1.35 | MIT OR Apache-2.0 |
+| ppv-lite86 | 0.2.21 | MIT OR Apache-2.0 |
+| rand_chacha | 0.9.0 | MIT OR Apache-2.0 |
+| rand_core | 0.9.5 | MIT OR Apache-2.0 |
+| rustls | 0.23.48 | Apache-2.0 OR ISC OR MIT |
+| rustls-pki-types | 1.16.0 | MIT OR Apache-2.0 |
+| rustls-webpki | 0.103.17 | ISC |
+| sha2 | 0.10.9 | MIT OR Apache-2.0 |
+| subtle | 2.6.1 | BSD-3-Clause |
+| typenum | 1.20.1 | MIT OR Apache-2.0 |
+| untrusted | 0.9.0 | ISC |
+| version_check | 0.9.5 | MIT/Apache-2.0 |
+| wasi | 0.11.1+wasi-snapshot-preview1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
+| wasip2 | 1.0.4+wasi-0.2.12 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
+| windows-targets | 0.52.6 | MIT OR Apache-2.0 |
+| windows_aarch64_gnullvm | 0.52.6 | MIT OR Apache-2.0 |
+| windows_aarch64_msvc | 0.52.6 | MIT OR Apache-2.0 |
+| windows_i686_gnu | 0.52.6 | MIT OR Apache-2.0 |
+| windows_i686_gnullvm | 0.52.6 | MIT OR Apache-2.0 |
+| windows_i686_msvc | 0.52.6 | MIT OR Apache-2.0 |
+| windows_x86_64_gnu | 0.52.6 | MIT OR Apache-2.0 |
+| windows_x86_64_gnullvm | 0.52.6 | MIT OR Apache-2.0 |
+| windows_x86_64_msvc | 0.52.6 | MIT OR Apache-2.0 |
+| wit-bindgen | 0.57.1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
+| zerocopy | 0.8.66 | BSD-2-Clause OR Apache-2.0 OR MIT |
+| zerocopy-derive | 0.8.66 | BSD-2-Clause OR Apache-2.0 OR MIT |
+| zeroize | 1.9.2 | Apache-2.0 OR MIT |
+
+Note: wasi-0.11.1+wasi-snapshot-preview1 and wasip2-1.0.4+wasi-0.2.12 are listed above as wasi / wasip2; the verifier matches the full versioned name, so it is spelled out here.
 
 Packages without a root license/notice file in the registry archive: r-efi, rsqlite-vfs. Review their upstream license location before binary release.
+
+## AppImage bundling (M6)
+
+The Linux x86_64 AppImage (`scripts/build-appimage.sh`) bundles the Host binary plus this file, the project LICENSE and README, and a full copy of `licenses/` under `usr/share/doc/packetflow-host/`. Run `scripts/verify-licenses.sh` before packaging; the builder runs it automatically and aborts on failure. It checks every registry package in Cargo.lock has a `licenses/<name>-<version>/` directory containing a license-like file (LICENSE, NOTICE, COPYING, COPYRIGHT), warns on the r-efi / rsqlite-vfs exceptions above and on any package missing from this inventory, and fails on any other gap. The AppImage bundles no TShark/dumpcap executable and no Android JVM test-only dependencies.

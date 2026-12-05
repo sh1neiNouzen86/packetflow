@@ -6,3 +6,10 @@ license.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+filter-engine.workspace = true
+packet-core.workspace = true
+pcapng.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+storage = { path = '../storage' }
+thiserror.workspace = true

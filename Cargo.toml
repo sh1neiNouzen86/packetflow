@@ -17,3 +17,6 @@ packet-core = { path = "crates/packet-core" }
 pcapng = { path = "crates/pcapng" }
 filter-engine = { path = "crates/filter-engine" }
 capture = { path = "crates/capture" }
+sha2 = { version = '0.10' }
+rand = { version = '0.9' }
+rustls = { version = '0.23', features = ['ring'] }

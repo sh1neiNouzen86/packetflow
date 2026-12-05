@@ -1,6 +1,45 @@
-//! Protocol v1 metadata schemas only. Transport, QR secret consumption,
-//! authorization, binary batches, sequencing/reconciliation and retry are M4
-//! work, not implemented or claimed by this foundation. No message starts capture.
+//! Protocol v1: bounded metadata envelopes plus the M4 authenticated
+//! pairing and transport slice: single-use QR pairing secrets, pinned
+//! TLS 1.3 identity checks, explicit session grants, bounded versioned
+//! binary framing, monotonic sequence/gap/ACK tracking, capped reconnect
+//! backoff, and completed-file reconciliation/repair.
+//!
+//! No TLS handshake, Bonjour/mDNS discovery, or WebSocket stack lives in
+//! this crate. Hashing and randomness now use vetted crates in this crate
+//! (`sha2` / `rand`); the TLS handshake itself must still be done by
+//! `rustls` in the calling app, using the ring provider from `tls::crypto_provider`.
+//! Until that handshake wiring exists, no peer is authenticated and no
+//! transport here may be called secure. No message starts capture
+//! without a live grant.
+
+pub mod backoff;
+pub mod framing;
+pub mod grants;
+pub mod pairing;
+pub mod reconcile;
+pub mod sequence;
+pub mod text;
+pub mod tls;
+
+pub use backoff::Backoff;
+pub use framing::{Frame, FrameDecoder, FrameKind};
+pub use grants::{Grant, GrantStore, Scope};
+pub use pairing::{PairingSecret, PairingStore, QrPayload};
+pub use reconcile::{FileManifest, Reconciler};
+pub use sequence::{AckTracker, InboundSequence, Observation};
+pub use tls::{AuthenticatedPeer, PinnedIdentity, TransportSecurity};
+
+/// A vetted digest function supplied by the caller: 32-byte digest of the
+/// input (SHA-256 via `sha2` in production). Callers may pass `sha256_digest`
+/// directly as the `DigestFn`.
+pub type DigestFn = dyn Fn(&[u8]) -> [u8; 32];
+
+/// SHA-256 of the input, via vetted `sha2`.
+pub fn sha256_digest(data: &[u8]) -> [u8; 32] {
+    use sha2::Digest;
+    sha2::Sha256::digest(data).into()
+}
+
 use serde::{Deserialize, Serialize};
 pub const VERSION: u16 = 1;
 pub const MAX_METADATA_BYTES: usize = 65_536;

@@ -8,6 +8,13 @@
 - M5: TShark/dumpcap, complete filters, bounded stdio MCP and restricted Rune. Pending.
 - M6: TestFlight, App Store policy review, signed/notarized macOS, Linux x86_64 AppImage with license notices. Pending.
 
+## Closeout 2026-12-05 (sole primary, no new milestone accepted)
+
+- Rust: cargo fmt and fmt --check exit 0; cargo test --workspace --locked exit 0, 70 passed, 0 failed across 25 suites; cargo clippy --workspace --all-targets --locked -- -D warnings exit 0 with no warnings.
+- Android: pf-android check BUILD SUCCESSFUL exit 0; actual unit-test XML 2026-12-05T10:17:19Z shows 59 tests, 0 failures, 0 errors; pf-android run Streamed Install Success exit 0; VM, app and viewer left running. VPN not enabled.
+- Licenses: verify-licenses.sh checked 121 registry packages, FAIL 0, WARN 3 listed exceptions; packaging and script shell syntax all pass bash -n. No AppImage, Apple signing, notarization, TestFlight, TLS transport, Rune, GPUI or physical-device evidence is claimed.
+- M2-M6 all remain pending. See validation/end-of-day-2026-12-05.md for exact results and limits.
+
 Push each accepted milestone immediately to origin/main. Track evidence and limitations in this file; never mark physical-device criteria complete from a mock or unit test.
 
 ## Newly verified platform gate (2026-12-04)

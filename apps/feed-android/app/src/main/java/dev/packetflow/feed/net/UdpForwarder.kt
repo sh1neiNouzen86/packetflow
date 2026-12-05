@@ -80,7 +80,7 @@ class UdpForwarder(
         reaper = Thread({
             while (!closed.get()) {
                 try { Thread.sleep(interval) } catch (e: InterruptedException) { break }
-                expireIdleFlows()
+                try { expireIdleFlows() } catch (e: Exception) { }
             }
         }, "packetflow-udp-reaper").apply { isDaemon = true; start() }
     }
@@ -215,13 +215,12 @@ class UdpForwarder(
 
     private fun expireIdleFlows() {
         val now = clock()
-        val iterator = flows.entries.iterator()
-        while (iterator.hasNext()) {
-            val entry = iterator.next()
+        for (entry in flows.entries) {
             if (now - entry.value.lastUsedMillis > flowTimeoutMillis) {
-                iterator.remove()
-                closeQuietly(entry.value.socket)
-                expired.incrementAndGet()
+                if (flows.remove(entry.key, entry.value)) {
+                    closeQuietly(entry.value.socket)
+                    expired.incrementAndGet()
+                }
             }
         }
     }

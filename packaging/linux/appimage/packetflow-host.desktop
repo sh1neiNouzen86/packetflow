@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=PacketFlow Host
+GenericName=Network investigation host
+Comment=Local-first network investigation host (foundation build)
+Exec=packetflow-host
+Icon=packetflow-host
+Terminal=false
+Categories=Network;Utility;
+StartupWMClass=packetflow-host
+X-AppImage-Version=@VERSION@
+X-PacketFlow-Arch=x86_64
